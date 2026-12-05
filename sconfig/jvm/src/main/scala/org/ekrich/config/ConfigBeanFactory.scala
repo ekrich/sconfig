@@ -66,7 +66,7 @@ object ConfigBeanFactory {
    * Fields are mapped to config by converting the config key to camel case. So
    * the key `foo-bar` becomes JavaBean setter `setFooBar`.
    *
-   * @since 2.1.0
+   * @since 2.2.0
    * @param config
    *   source of config information
    * @param clazz
