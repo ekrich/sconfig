@@ -40,15 +40,15 @@ See [Contributing](docs/CONTRIBUTING.md) for helpful hints for those wishing to 
 
 | Scala Version          | JVM | Scala.js (1.x)        | Native (0.5.x) |
 | ---------------------- | :-: | :-------------------: | :------------: |
-| 2.13.x                 | ✅  |          ✅           |       ✅       |
-| 3.x.x                  | ✅  |          ✅           |       ✅       |
+| 2.13.x                 | ✅  |          ✅           |       ✅        |
+| 3.x.x                  | ✅  |          ✅           |       ✅        |
 
-* Scala Native 0.5.x support from 0.7.0.
+* Scala Native 0.5.x support from v0.7.0.
 * Scala 3 support on Scala Native 0.4.3-RC2 or greater.
-* Scala 2.11 support through version 1.4.9.
+* Scala 2.11 support through version v1.4.9.
 * Scala 3.8+ and Scala.js 1.21+ usage requires Java 17 as of v2.0.0+ of sconfig.
-* Scala 3.9.0 or greater required as of v2.1.0.
-* Scala 2.12 dropped in version 2.2.0.
+* Scala 3.9 is required for v2.1.0.
+* Scala 3.3 is supported again in version v2.2.0 and Scala 2.12 is dropped.
 
 ## Usage and Help
 [![scaladoc](https://javadoc.io/badge/org.ekrich/sconfig_3.svg?label=scaladoc3)](https://javadoc.io/doc/org.ekrich/sconfig_3)
