@@ -306,13 +306,12 @@ object ConfigDocumentParser {
         val kindText = Tokens.getUnquotedText(t)
         if (kindText.startsWith("required(")) {
           val r = kindText.replaceFirst("required\\(", "")
-          if (r.length > 0) putBack(Tokens.newUnquotedText(t.origin, r))
-          children.add(new ConfigNodeSingleToken(t))
-          // children.add(new ConfigNodeSingleToken(tOpen));
+          children.add(new ConfigNodeSingleToken(openParen(t, r)))
           val res = parseIncludeResource(children, true)
           t = nextTokenCollectingWhitespace(children)
           if (Tokens.isUnquotedText(t) && Tokens.getUnquotedText(t) == ")") {
-            // OK, close paren
+            // keep the close paren so the node renders as written
+            children.add(new ConfigNodeSingleToken(t))
           } else throw parseError(ExpectingClosingParenthesisError + t)
           res
         } else {
@@ -324,6 +323,19 @@ object ConfigDocumentParser {
         parseIncludeResource(children, false)
       }
     }
+    // The token for an open paren such as `file(`. When more text follows in
+    // the same token, it is put back and only the part up to the paren is
+    // kept, so it is not in the node twice.
+    private def openParen(t: Token, rest: String): Token =
+      if (rest.length > 0) {
+        putBack(Tokens.newUnquotedText(t.origin, rest))
+        val text = Tokens.getUnquotedText(t)
+        Tokens.newUnquotedText(
+          t.origin,
+          text.substring(0, text.length - rest.length)
+        )
+      } else t
+
     private def parseIncludeResource(
         children: ju.ArrayList[AbstractConfigNode],
         isRequired: Boolean
@@ -349,8 +361,7 @@ object ConfigDocumentParser {
             "expecting include parameter to be quoted filename, file(), classpath(), or url(). No spaces are allowed before the open paren. Not expecting: " + t
           )
         val r = kindText.replaceFirst("[^(]*\\(", "")
-        if (r.length > 0) putBack(Tokens.newUnquotedText(t.origin, r))
-        children.add(new ConfigNodeSingleToken(t))
+        children.add(new ConfigNodeSingleToken(openParen(t, r)))
         // skip space inside parens
         t = nextTokenCollectingWhitespace(children)
         // quoted string
@@ -365,7 +376,12 @@ object ConfigDocumentParser {
               .getUnquotedText(t)
               .startsWith(")")) {
           val rest = Tokens.getUnquotedText(t).substring(1)
-          if (rest.length > 0) putBack(Tokens.newUnquotedText(t.origin, rest))
+          if (rest.length > 0) {
+            putBack(Tokens.newUnquotedText(t.origin, rest))
+            children.add(
+              new ConfigNodeSingleToken(Tokens.newUnquotedText(t.origin, ")"))
+            )
+          } else children.add(new ConfigNodeSingleToken(t))
         } else throw parseError(ExpectingClosingParenthesisError + t)
         new ConfigNodeInclude(children, kind, isRequired)
       } else if (Tokens.isValueWithType(t, ConfigValueType.STRING)) {
@@ -381,6 +397,7 @@ object ConfigDocumentParser {
       var afterComma = false
       val lastPath: Path = null // always null here ??
       var lastInsideEquals = false
+      val objectOrigin = baseOrigin.withLineNumber(lineNumber)
       val objectNodes =
         new ju.ArrayList[AbstractConfigNode]
       var keyValueNodes: ju.ArrayList[AbstractConfigNode] = null
@@ -519,12 +536,13 @@ object ConfigDocumentParser {
           }
         }
       }
-      new ConfigNodeObject(objectNodes)
+      new ConfigNodeObject(objectNodes, objectOrigin)
     }
 
     private def parseArray: ConfigNodeComplexValue = {
       val children =
         new ju.ArrayList[AbstractConfigNode]
+      val arrayOrigin = baseOrigin.withLineNumber(lineNumber)
       children.add(new ConfigNodeSingleToken(Tokens.OPEN_SQUARE))
       // invoked just after the OPEN_SQUARE
       var t: Token = null
@@ -535,7 +553,7 @@ object ConfigDocumentParser {
         // special-case the first element
         if (t eq Tokens.CLOSE_SQUARE) {
           children.add(new ConfigNodeSingleToken(t))
-          return new ConfigNodeArray(children)
+          return new ConfigNodeArray(children, arrayOrigin)
         } else if (Tokens.isValue(t) || (t eq Tokens.OPEN_CURLY) ||
             (t eq Tokens.OPEN_SQUARE) || Tokens.isUnquotedText(t) ||
             Tokens.isSubstitution(t)) {
@@ -585,7 +603,7 @@ object ConfigDocumentParser {
           }
         }
       }
-      return new ConfigNodeArray(children)
+      return new ConfigNodeArray(children, arrayOrigin)
     }
 
     private[impl] def parse: ConfigNodeRoot = {

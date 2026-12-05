@@ -312,6 +312,26 @@ class ConfigValueSharedTest extends TestUtilsShared {
       m.putAll(Collections.emptyMap[String, AbstractConfigValue]())
     }
     unsupported { m.remove("a") }
+    unsupported { m.keySet().remove("a") }
+    unsupported { m.keySet().clear() }
+  }
+
+  @Test
+  def configObjectValuesContainsDuplicates(): Unit = {
+    val m: ConfigObject = new SimpleConfigObject(
+      fakeOrigin(),
+      configMap("a" -> 1, "b" -> 1, "c" -> 2)
+    )
+
+    assertEquals(3, m.size())
+    assertEquals(3, m.values().size())
+    assertEquals(m.entrySet().size(), m.values().size())
+
+    val expected = List(intValue(1), intValue(1), intValue(2))
+    assertEquals(
+      expected.sortBy(_.unwrapped.toString),
+      m.values().asScala.toList.sortBy(_.unwrapped.toString)
+    )
   }
 
   @Test
@@ -829,5 +849,36 @@ class ConfigValueSharedTest extends TestUtilsShared {
       """{"0":"a","1":"b","2":"c","3":"d","10":"e","20":"g","30":"h","999999999999999999999999999999999999999999999":0,"20a":"f"}""",
       rendered
     )
+  }
+
+  // Long.MAX_VALUE rounds up to 2^63 when converted to double, so 2^63
+  // itself must stay a double and must not equal Long.MaxValue
+  @Test
+  def preservesPositiveLongBoundary(): Unit = {
+    val config = ConfigFactory.parseString("""
+        high = 9223372036854775808.0
+        inside = 9223372036854774784.0
+        low = -9223372036854775808.0
+        max = 9223372036854775807
+        """)
+    assertTrue(
+      "2^63 must not saturate to Long.MAX_VALUE",
+      config.getNumber("high").isInstanceOf[java.lang.Double]
+    )
+    assertEquals(9223372036854775808.0, config.getDouble("high"), 0.0)
+    assertEquals(9223372036854774784L, config.getLong("inside"))
+    assertEquals(Long.MinValue, config.getLong("low"))
+    assertFalse(config.getValue("high").equals(config.getValue("max")))
+    assertFalse(config.getValue("max").equals(config.getValue("high")))
+    assertEquals(
+      ConfigValueFactory.fromAnyRef(java.lang.Long.valueOf(Long.MaxValue)),
+      config.getValue("max")
+    )
+
+    val one = ConfigValueFactory.fromAnyRef(java.lang.Double.valueOf(1.0))
+    val integer = ConfigValueFactory.fromAnyRef(java.lang.Integer.valueOf(1))
+    assertEquals(one, integer)
+    assertEquals(integer, one)
+    assertEquals(one.hashCode, integer.hashCode)
   }
 }

@@ -427,6 +427,8 @@ abstract trait TestUtilsShared {
     "[ 10e3e3 ]", // two exponents. this should parse to a number plus string "e3"
     "[ 1-e3 ]", // malformed number should end up as a string instead
     "[ 1.0.0 ]", // two decimals, should end up as a string
+    // no digit before the decimal point, a string like .33; lift accepts it
+    ParseTest(true, "[ -.33 ]"),
     "[ 1.0. ]"
   ) // trailing decimal should end up as a string
 
@@ -518,6 +520,28 @@ abstract trait TestUtilsShared {
       .setOriginDescription("test string")
       .setSyntax(ConfigSyntax.CONF)
     ConfigFactory.parseString(s, options).asInstanceOf[SimpleConfig]
+  }
+
+  protected def assertComments(comments: Seq[String], conf: Config): Unit = {
+    assertEquals(comments, conf.root.origin.comments.asScala.toSeq)
+  }
+
+  protected def assertComments(
+      comments: Seq[String],
+      conf: Config,
+      path: String
+  ): Unit = {
+    assertEquals(comments, conf.getValue(path).origin.comments.asScala.toSeq)
+  }
+
+  protected def assertComments(
+      comments: Seq[String],
+      conf: Config,
+      path: String,
+      index: Int
+  ): Unit = {
+    val v = conf.getList(path).get(index)
+    assertEquals(comments, v.origin.comments.asScala.toSeq)
   }
 
   protected def subst(ref: String, optional: Boolean): ConfigReference = {
