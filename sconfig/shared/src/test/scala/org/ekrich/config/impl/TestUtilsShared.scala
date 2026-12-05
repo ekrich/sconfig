@@ -520,6 +520,28 @@ abstract trait TestUtilsShared {
     ConfigFactory.parseString(s, options).asInstanceOf[SimpleConfig]
   }
 
+  protected def assertComments(comments: Seq[String], conf: Config): Unit = {
+    assertEquals(comments, conf.root.origin.comments.asScala.toSeq)
+  }
+
+  protected def assertComments(
+      comments: Seq[String],
+      conf: Config,
+      path: String
+  ): Unit = {
+    assertEquals(comments, conf.getValue(path).origin.comments.asScala.toSeq)
+  }
+
+  protected def assertComments(
+      comments: Seq[String],
+      conf: Config,
+      path: String,
+      index: Int
+  ): Unit = {
+    val v = conf.getList(path).get(index)
+    assertEquals(comments, v.origin.comments.asScala.toSeq)
+  }
+
   protected def subst(ref: String, optional: Boolean): ConfigReference = {
     val path = Path.newPath(ref)
     new ConfigReference(
