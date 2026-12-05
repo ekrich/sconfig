@@ -26,6 +26,23 @@ object SimpleConfigObject {
     v.isInstanceOf[ConfigDelayedMerge] || v
       .isInstanceOf[ConfigDelayedMergeObject]
 
+  // True if v or a value inside it ignores fallbacks. For a pending merge that
+  // includes its stack, e.g. { nested = null, nested = ${p} }.
+  private[impl] def carriesIgnoredFallback(v: AbstractConfigValue): Boolean =
+    if (v.isInstanceOf[SimpleConfigObject])
+      v.asInstanceOf[SimpleConfigObject].hasIgnoredFallback
+    else if (!v.isInstanceOf[Unmergeable]) false
+    else if (v.ignoresFallbacks) true
+    else {
+      // references and concatenations list only themselves
+      val it = v.asInstanceOf[Unmergeable].unmergedValues.iterator
+      while (it.hasNext()) {
+        val unmerged = it.next()
+        if ((unmerged ne v) && carriesIgnoredFallback(unmerged)) return true
+      }
+      false
+    }
+
   final private[impl] class ResolveModifier private[impl] (
       var context: ResolveContext,
       val source: ResolveSource
@@ -181,6 +198,18 @@ final class SimpleConfigObject(
       "creating config object with null map"
     )
   final private var resolved = status eq ResolveStatus.RESOLVED
+  // True if this object or a value below it ignores fallbacks. That is a merge
+  // instruction for its own key, which a substitution must not copy.
+  final private var hasIgnoredFallback = {
+    var carries = ignoresFallbacks
+    val values = value.values.iterator
+    while (values.hasNext()) {
+      val v = values.next()
+      if (!carries && SimpleConfigObject.carriesIgnoredFallback(v))
+        carries = true
+    }
+    carries
+  }
   // Kind of an expensive debug check. Comment out?
   if (status ne ResolveStatus.fromValues(value.values))
     throw new ConfigException.BugOrBroken("Wrong resolved status on " + this)
@@ -333,6 +362,69 @@ final class SimpleConfigObject(
   override def withFallbacksIgnored(): SimpleConfigObject =
     if (ignoresFallbacks) this
     else newCopy(resolveStatus, origin, true)
+
+  // A restricted or partial resolve can leave pending merges below this object
+  // that carry ignored fallbacks. Replace each with a reference to the same
+  // path in the source, so the receiving key keeps its own values; it resolves
+  // later. The outer reference's cycle marker stops a self-reference looping.
+  private[impl] def deferPendingIgnoredFallbacks(
+      reference: ConfigReference,
+      path: Path
+  ): SimpleConfigObject =
+    if (resolved || !hasIgnoredFallback) this
+    else
+      modify(new AbstractConfigValue.NoExceptionsModifier() {
+        override def modifyChild(
+            key: String,
+            child: AbstractConfigValue
+        ): AbstractConfigValue =
+          if (!SimpleConfigObject.carriesIgnoredFallback(child)) child
+          else {
+            val childPath = Path.newKey(key).prepend(path)
+            if (child.isInstanceOf[SimpleConfigObject])
+              child
+                .asInstanceOf[SimpleConfigObject]
+                .deferPendingIgnoredFallbacks(reference, childPath)
+            else reference.withPath(childPath, child.origin)
+          }
+      })
+
+  // This subtree with every object's ignored fallbacks cleared.
+  private[impl] def withFallbacksNotIgnored(): SimpleConfigObject =
+    if (!hasIgnoredFallback) this
+    else
+      // Shared subtrees stay shared and are copied once.
+      withFallbacksNotIgnored(
+        new ju.IdentityHashMap[SimpleConfigObject, SimpleConfigObject]
+      )
+
+  private def withFallbacksNotIgnored(
+      memo: ju.Map[SimpleConfigObject, SimpleConfigObject]
+  ): SimpleConfigObject =
+    if (!hasIgnoredFallback) this
+    else {
+      val cached = memo.get(this)
+      if (cached != null) cached
+      else {
+        val copy = modify(new AbstractConfigValue.NoExceptionsModifier() {
+          override def modifyChild(
+              key: String,
+              child: AbstractConfigValue
+          ): AbstractConfigValue =
+            if (child.isInstanceOf[SimpleConfigObject])
+              child
+                .asInstanceOf[SimpleConfigObject]
+                .withFallbacksNotIgnored(memo)
+            else child
+        })
+        val result =
+          if (copy.ignoresFallbacks)
+            copy.newCopy(copy.resolveStatus, copy.origin, false)
+          else copy
+        memo.put(this, result)
+        result
+      }
+    }
 
   override def resolveStatus: ResolveStatus =
     ResolveStatus.fromBoolean(resolved)

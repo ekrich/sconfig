@@ -94,8 +94,30 @@ final class ConfigReference(
           origin,
           expression.toString
         )
-    else ResolveResult.make(newContext.removeCycleMarker(this), v)
+    else {
+      // A pending merge with ignored fallbacks (partial resolve) stays a
+      // reference until a later resolve.
+      if (newContext.options.getAllowUnresolved && v
+            .isInstanceOf[Unmergeable] &&
+          SimpleConfigObject.carriesIgnoredFallback(v))
+        return ResolveResult.make(newContext.removeCycleMarker(this), this)
+      // The substituted copy drops the source key's ignored fallbacks.
+      if (v.isInstanceOf[SimpleConfigObject])
+        v = v
+          .asInstanceOf[SimpleConfigObject]
+          .deferPendingIgnoredFallbacks(this, expression.path)
+          .withFallbacksNotIgnored()
+      ResolveResult.make(newContext.removeCycleMarker(this), v)
+    }
   }
+
+  // The same reference at another path, keeping the prefix for included files.
+  private[impl] def withPath(
+      path: Path,
+      origin: ConfigOrigin
+  ): ConfigReference =
+    new ConfigReference(origin, expression.changePath(path), prefixLength)
+
   override def resolveStatus: ResolveStatus = ResolveStatus.UNRESOLVED
   // when you graft a substitution into another object,
   // you have to prefix it with the location in that object
