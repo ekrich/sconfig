@@ -26,10 +26,8 @@ object SimpleConfigObject {
     v.isInstanceOf[ConfigDelayedMerge] || v
       .isInstanceOf[ConfigDelayedMergeObject]
 
-  // True if v or a value inside it ignores fallbacks. Scalars always ignore
-  // fallbacks, so only objects and pending values count. A pending merge
-  // counts if it ignores fallbacks itself or if a value in its stack does,
-  // e.g. { nested = null, nested = ${p} } below an object from ${q}.
+  // True if v or a value inside it ignores fallbacks. For a pending merge that
+  // includes its stack, e.g. { nested = null, nested = ${p} }.
   private[impl] def carriesIgnoredFallback(v: AbstractConfigValue): Boolean =
     if (v.isInstanceOf[SimpleConfigObject])
       v.asInstanceOf[SimpleConfigObject].hasIgnoredFallback
@@ -200,10 +198,8 @@ final class SimpleConfigObject(
       "creating config object with null map"
     )
   final private var resolved = status eq ResolveStatus.RESOLVED
-  // An object "ignores fallbacks" when a null or a non-object came before it
-  // in its key's merge history. That is a merge instruction for that key only;
-  // a substitution copies the final value without it (see ConfigReference).
-  // True if this object or any value below it ignores fallbacks.
+  // True if this object or a value below it ignores fallbacks. That is a merge
+  // instruction for its own key, which a substitution must not copy.
   final private var hasIgnoredFallback = {
     var carries = ignoresFallbacks
     val values = value.values.iterator
@@ -367,19 +363,10 @@ final class SimpleConfigObject(
     if (ignoresFallbacks) this
     else newCopy(resolveStatus, origin, true)
 
-  // A restricted resolve (a lookup resolves only the path it needs) or a
-  // partial one can leave pending merges below this object that carry
-  // ignored fallbacks. Merged into the receiving key as they are, they would
-  // drop the receiver's own values for that key, and a lookup would memoize
-  // that. Replace each with a reference to the same path in the source
-  // instead; it resolves later like any other reference, and the substituted
-  // value then no longer ignores fallbacks.
-  //
-  // The replacement is root-relative, like the reference it comes from. The
-  // value it replaces may have been found through a source in which a delayed
-  // merge was replaced by its remainder (a self-referential key such as
-  // a = ${a} {...}), so the replacement can lead back to that key; the outer
-  // reference's cycle marker is what keeps that from looping.
+  // A restricted or partial resolve can leave pending merges below this object
+  // that carry ignored fallbacks. Replace each with a reference to the same
+  // path in the source, so the receiving key keeps its own values; it resolves
+  // later. The outer reference's cycle marker stops a self-reference looping.
   private[impl] def deferPendingIgnoredFallbacks(
       reference: ConfigReference,
       path: Path
