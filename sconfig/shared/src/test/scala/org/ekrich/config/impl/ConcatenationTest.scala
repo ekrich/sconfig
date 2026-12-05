@@ -122,6 +122,15 @@ class ConcatenationTest extends TestUtilsShared {
   }
 
   @Test
+  def dottedAppendCommentStaysOnLeafField(): Unit = {
+    val resolved = ConfigFactory.parseString("# two\nx.a += 2").resolve()
+    assertComments(Seq(" two"), resolved, "x.a")
+    assertComments(Seq(), resolved, "x.a", 0)
+    assertComments(Seq(), resolved, "x")
+    assertEquals(Seq(2), resolved.getIntList("x.a").asScala.toSeq)
+  }
+
+  @Test
   def noSubstitutionsStringConcat(): Unit = {
     val conf = parseConfig(""" a :  true "xyz" 123 foo  """).resolve()
     assertEquals("true xyz 123 foo", conf.getString("a"))
