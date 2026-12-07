@@ -47,7 +47,7 @@ See [Contributing](docs/CONTRIBUTING.md) for helpful hints for those wishing to 
 * Scala 3 support on Scala Native 0.4.3-RC2 or greater.
 * Scala 2.11 support through version v1.4.9.
 * Scala 3.8+ and Scala.js 1.21+ usage requires Java 17 as of v2.0.0+ of sconfig.
-* Scala 3.9 is required for v2.1.0.
+* Scala 3.9 is required for v2.1.0. The version 2.1.1+ branch now uses Scala 3.3.
 * Scala 3.3 is supported again in version v2.2.0 and Scala 2.12 is dropped.
 
 ## Usage and Help
