@@ -293,7 +293,7 @@ lazy val `scalafix-tests` = (project in file("scalafix/tests"))
     scalafixTestkitOutputSourceDirectories := (`scalafix-output` / Compile / unmanagedSourceDirectories).value,
     scalafixTestkitInputSourceDirectories := (`scalafix-input` / Compile / unmanagedSourceDirectories).value,
     scalafixTestkitInputClasspath := (`scalafix-input` / Compile / fullClasspath).value,
-    scalafixTestkitInputScalacOptions := (`scalafix-input` / Compile / scalacOptions).value,
+    scalafixTestkitInputScalacOptions := (`scalafix-input` / Compile / resolvedScalacOptions).value,
     scalafixTestkitInputScalaVersion := (`scalafix-input` / Compile / scalaVersion).value
   )
   .dependsOn(`scalafix-rules`)
