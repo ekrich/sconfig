@@ -156,6 +156,29 @@ class ConfigDocumentFormatTest {
     check("a = 1   \nb = 2\t\n", "a = 1\nb = 2\n")
 
   @Test
+  def crlfComments(): Unit = {
+    check("a = 1 # c\r\nb = 2\r\n", "a = 1 # c\nb = 2\n")
+    check("# c\r\na = 1\r\n", "# c\na = 1\n")
+    check("// c\r\na = 1\r\n", "// c\na = 1\n")
+    check("a = 1 # c  \r\nb = 2\r\n", "a = 1 # c\nb = 2\n")
+    check("a = 1\r\n# end\r\n", "a = 1\n# end\n")
+    check("a = 1\n# end\r", "a = 1\n# end\n")
+  }
+
+  @Test
+  def crlfWithoutComments(): Unit =
+    check("a = 1\r\nb = 2\r\n", "a = 1\nb = 2\n")
+
+  @Test
+  def crlfInTripleQuotedStringKept(): Unit = {
+    val tq = "\"\"\""
+    check(
+      s"a = ${tq}line 1\r\nline 2${tq}\r\nb = 2\r\n",
+      s"a = ${tq}line 1\r\nline 2${tq}\nb = 2\n"
+    )
+  }
+
+  @Test
   def endOfFile(): Unit = {
     check("a = 1", "a = 1\n")
     check("a = 1\n\n\n", "a = 1\n")
