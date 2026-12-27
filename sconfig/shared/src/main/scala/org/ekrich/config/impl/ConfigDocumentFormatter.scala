@@ -230,9 +230,10 @@ final private[impl] class ConfigDocumentFormatter private (
   // ends the line, dropping any trailing whitespace
   private def newline(): Unit = {
     var end = sb.length
-    while (end > 0 && (sb
-          .charAt(end - 1) == ' ' || sb.charAt(end - 1) == '\t'))
-      end -= 1
+    while (end > 0 && {
+          val c = sb.charAt(end - 1)
+          c == ' ' || c == '\t' || c == '\r'
+        }) end -= 1
     sb.setLength(end)
     sb.append('\n')
     atLineStart = true
