@@ -134,7 +134,7 @@ object SimpleIncluder {
         gotSomething = true
       } catch {
         case e: ConfigException.IO =>
-          fails.add(e)
+          fails.add(candidateMissingOrRethrow(e, confHandle))
       }
       if (syntax == null || (syntax eq ConfigSyntax.JSON)) try {
         val parsed = jsonHandle.parse(
@@ -147,7 +147,7 @@ object SimpleIncluder {
         gotSomething = true
       } catch {
         case e: ConfigException.IO =>
-          fails.add(e)
+          fails.add(candidateMissingOrRethrow(e, jsonHandle))
       }
       if (syntax == null || (syntax eq ConfigSyntax.PROPERTIES)) try {
         val parsed = propsHandle.parse(
@@ -160,7 +160,7 @@ object SimpleIncluder {
         gotSomething = true
       } catch {
         case e: ConfigException.IO =>
-          fails.add(e)
+          fails.add(candidateMissingOrRethrow(e, propsHandle))
       }
       if (!options.getAllowMissing && !gotSomething) {
         if (ConfigImpl.traceLoadsEnabled) {
@@ -194,6 +194,16 @@ object SimpleIncluder {
     }
     obj
   }
+
+  // an IO exception from a nested resource (for example a required include
+  // inside the candidate) must propagate; only the candidate's own failure
+  // means that it does not exist
+  private def candidateMissingOrRethrow(
+      e: ConfigException.IO,
+      candidate: ConfigParseable
+  ): ConfigException.IO =
+    if (e.origin != candidate.origin()) throw e
+    else e
 
   // the Proxy is a proxy for an application-provided includer that uses our
   // default implementations when the application-provided includer doesn't

@@ -911,6 +911,79 @@ class ConfParserTest extends TestUtils {
   }
 
   @Test
+  def includeNestedRequiredMissingInExtensionlessInclude(): Unit = {
+    val dir = java.nio.file.Files.createTempDirectory("conf")
+    try {
+      java.nio.file.Files.write(
+        dir.resolve("security.conf"),
+        "include required(\"secrets.conf\")\nsecurity.enabled = true\n"
+          .getBytes("UTF-8")
+      )
+      val app = dir.resolve("app.conf")
+      java.nio.file.Files.write(
+        app,
+        "include \"security\"\napp.name = demo\n".getBytes("UTF-8")
+      )
+
+      val ex = intercept[ConfigException.IO] {
+        ConfigFactory.parseFile(app.toFile)
+      }
+      assertTrue(
+        s"unexpected message: ${ex.getMessage}",
+        ex.getMessage.contains("secrets.conf")
+      )
+
+      // the same nested case through the classpath
+      val loader = new java.net.URLClassLoader(Array(dir.toUri.toURL))
+      try {
+        val cpEx = intercept[ConfigException.IO] {
+          ConfigFactory.parseResourcesAnySyntax(loader, "app")
+        }
+        assertTrue(
+          s"unexpected message: ${cpEx.getMessage}",
+          cpEx.getMessage.contains("secrets.conf")
+        )
+      } finally {
+        loader.close()
+      }
+
+      // an extensionless include that is itself missing is still optional
+      java.nio.file.Files.write(
+        app,
+        "include \"nonexistent\"\napp.name = demo\n".getBytes("UTF-8")
+      )
+      assertEquals(
+        "demo",
+        ConfigFactory.parseFile(app.toFile).getString("app.name")
+      )
+
+      // a base name for which only .json or only .properties exists still loads
+      java.nio.file.Files.write(
+        dir.resolve("onlyjson.json"),
+        "{ \"k\" : \"v\" }\n".getBytes("UTF-8")
+      )
+      java.nio.file.Files.write(
+        dir.resolve("onlyprops.properties"),
+        "p = q\n".getBytes("UTF-8")
+      )
+      java.nio.file.Files.write(
+        app,
+        "onlyjson { include \"onlyjson\" }\nonlyprops { include \"onlyprops\" }\napp.name = demo\n"
+          .getBytes("UTF-8")
+      )
+      val conf = ConfigFactory.parseFile(app.toFile)
+      assertEquals("v", conf.getString("onlyjson.k"))
+      assertEquals("q", conf.getString("onlyprops.p"))
+    } finally {
+      java.nio.file.Files.deleteIfExists(dir.resolve("app.conf"))
+      java.nio.file.Files.deleteIfExists(dir.resolve("security.conf"))
+      java.nio.file.Files.deleteIfExists(dir.resolve("onlyjson.json"))
+      java.nio.file.Files.deleteIfExists(dir.resolve("onlyprops.properties"))
+      java.nio.file.Files.deleteIfExists(dir)
+    }
+  }
+
+  @Test
   def includeRequiredFoundButNestedIncludeMissing(): Unit = {
     // set this to allowMissing=true to demonstrate that the missing nested inclusion is permitted despite this setting
     val missing = ConfigParseOptions.defaults.setAllowMissing(false)
